@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hands-Free AI Web Controller</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 750px;
+            margin: 40px auto;
+            padding: 20px;
+            line-height: 1.7;
+            background-color: #f9f9f9;
+            color: #222;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 12px 22px;
+            font-size: 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-right: 10px;
+        }
+        button:hover {
+            background-color: #0056b3;
+        }
+        /* Stop button ke liye red style */
+        #stop-btn {
+            background-color: #dc3545;
+        }
+        #stop-btn:hover {
+            background-color: #a71d2a;
+        }
+        #status-box {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #222;
+            color: #fff;
+            padding: 12px 16px;
+            border-radius: 8px;
+            font-size: 14px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            z-index: 1000;
+        }
+        #webcam-container {
+            margin-top: 15px;
+        }
+        #label-container {
+            margin-top: 10px;
+            font-weight: bold;
+            color: #333;
+        }
+        .section {
+            margin-top: 40px;
+            padding-bottom: 40px;
+            border-bottom: 1px solid #ddd;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Hands-Free AI Web Controller</h1>
+    <p>Start Camera par click karein aur apni gardan upar ya neeche karke is article ko bina mouse ke scroll karein!</p>
+    
+    <!-- Start aur Stop Buttons -->
+    <button type="button" id="start-btn" onclick="init()">Start Camera</button>
+    <button type="button" id="stop-btn" onclick="stopCamera()" style="display: none;">Stop Camera</button>
+
+    <div id="webcam-container"></div>
+    <div id="label-container"></div>
+    <div id="status-box">Status: Ready (Click Start Camera)</div>
+
+    <div class="section">
+        <h2>1. Artificial Intelligence Kya Hai?</h2>
+        <p>Artificial Intelligence (AI) computer science ki ek branch hai jo aisi machines banati hai jo insaano ki tarah soch aur seekh sakti hain. Aajkal AI ka use healthcare, education, aur accessibility tools mein bahut tezi se badh raha hai.</p>
+    </div>
+
+    <div class="section">
+        <h2>2. Accessibility Mein AI ka Role</h2>
+        <p>Jin logon ko hath se mouse ya keyboard chalane mein dikkat hoti hai, unke liye head-tracking aur eye-tracking jaise AI models internet chalana aasaan bana dete hain. Yeh project isi concept par kaam karta hai.</p>
+    </div>
+
+    <div class="section">
+        <h2>3. Yeh Project Kaise Kaam Karta Hai?</h2>
+        <p>Is webpage mein Google Teachable Machine ka image classification model laga hai. Webcam aapke chehre ki position dekhta hai. Agar aap gardan upar karte hain toh page upar scroll hota hai aur neeche karne par neeche scroll hota hai.</p>
+    </div>
+
+    <div class="section">
+        <h2>4. Machine Learning aur Webcam</h2>
+        <p>TensorFlow.js browser ke andar hi machine learning models ko run karne ki suvidha deta hai. Isse aapka webcam data kisi external server par nahi jaata aur speed bhi fast rehti hai.</p>
+    </div>
+
+    <div class="section">
+        <h2>5. Future Scope</h2>
+        <p>Aage chalkar is project mein voice commands, blink detection, aur multi-tab navigation jaise features bhi jode ja sakte hain taaki browsing aur bhi hands-free ho sake.</p>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@latest/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@teachablemachine/image@latest/dist/teachablemachine-image.min.js"></script>
+
+    <script type="text/javascript">
+        const URL = "./";
+
+        let model, webcam, labelContainer, maxPredictions;
+        let isRunning = false; // Loop ko control karne ke liye flag
+        let animationFrameId;
+
+        const statusBox = document.getElementById("status-box");
+        const startBtn = document.getElementById("start-btn");
+        const stopBtn = document.getElementById("stop-btn");
+
+        async function init() {
+            if (isRunning) return; // Agar pehle se chal raha ho toh dubara start na kare
+
+            try {
+                statusBox.innerText = "Status: Loading model...";
+                startBtn.disabled = true;
+
+                const modelURL = URL + "model.json";
+                const metadataURL = URL + "metadata.json";
+
+                model = await tmImage.load(modelURL, metadataURL);
+                maxPredictions = model.getTotalClasses();
+
+                statusBox.innerText = "Status: Starting webcam...";
+                const flip = true; 
+                webcam = new tmImage.Webcam(200, 200, flip); 
+                await webcam.setup(); 
+                await webcam.play();
+
+                isRunning = true;
+                startBtn.style.display = "none";
+                startBtn.disabled = false;
+                stopBtn.style.display = "inline-block";
+
+                animationFrameId = window.requestAnimationFrame(loop);
+
+                document.getElementById("webcam-container").innerHTML = "";
+                document.getElementById("webcam-container").appendChild(webcam.canvas);
+                
+                labelContainer = document.getElementById("label-container");
+                labelContainer.innerHTML = "";
+                for (let i = 0; i < maxPredictions; i++) {
+                    labelContainer.appendChild(document.createElement("div"));
+                }
+            } catch (error) {
+                statusBox.innerText = "Error: " + error.message;
+                startBtn.disabled = false;
+                console.error(error);
+            }
+        }
+
+        async function loop() {
+            if (!isRunning) return; // Stop dabane par loop yahin ruk jayega
+
+            webcam.update(); 
+            await predict();
+            animationFrameId = window.requestAnimationFrame(loop);
+        }
+
+        async function predict() {
+            if (!isRunning) return;
+
+            const prediction = await model.predict(webcam.canvas);
+            
+            let bestClass = "";
+            let highestProb = 0;
+
+            for (let i = 0; i < maxPredictions; i++) {
+                const classPrediction = prediction[i].className + ": " + prediction[i].probability.toFixed(2);
+                labelContainer.childNodes[i].innerHTML = classPrediction;
+
+                if (prediction[i].probability > highestProb) {
+                    highestProb = prediction[i].probability;
+                    bestClass = prediction[i].className;
+                }
+            }
+
+            statusBox.innerText = `Detected: ${bestClass} (${(highestProb * 100).toFixed(0)}%)`;
+
+            if (highestProb > 0.75) {
+                if (bestClass === "Head Up") {
+                    window.scrollBy({ top: -15, behavior: "auto" });
+                } else if (bestClass === "Head Down") {
+                    window.scrollBy({ top: 15, behavior: "auto" });
+                }
+            }
+        }
+
+        // Camera aur prediction band karne ka function
+        async function stopCamera() {
+            isRunning = false;
+
+            if (animationFrameId) {
+                window.cancelAnimationFrame(animationFrameId);
+            }
+
+            if (webcam) {
+                await webcam.stop(); // Webcam hardware stream band karega
+            }
+
+            document.getElementById("webcam-container").innerHTML = "";
+            document.getElementById("label-container").innerHTML = "";
+            statusBox.innerText = "Status: Camera Stopped";
+
+            stopBtn.style.display = "none";
+            startBtn.style.display = "inline-block";
+        }
+    </script>
+
+</body>
+</html> 
